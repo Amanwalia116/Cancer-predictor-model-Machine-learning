@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OncoScan · Breast Cancer Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="bg-orb orb1"></div><div class="bg-orb orb2"></div>
+
+  <header class="hero">
+    <div class="badge">🧬 Machine Learning · {{ meta.model_name }}</div>
+    <h1>Onco<span>Scan</span></h1>
+    <p>Enter cell-nucleus measurements from a biopsy and get an instant AI prediction of whether a tumour is <b>benign</b> or <b>malignant</b>.</p>
+    <div class="stats">
+      <div><strong>{{ (meta.metrics.accuracy * 100)|round(1) }}%</strong><span>Accuracy</span></div>
+      <div><strong>{{ (meta.metrics.recall * 100)|round(1) }}%</strong><span>Recall</span></div>
+      <div><strong>{{ (meta.metrics.precision * 100)|round(1) }}%</strong><span>Precision</span></div>
+      <div><strong>{{ meta.rows }}</strong><span>Training rows</span></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <div class="card-head">
+        <h2>Patient measurements</h2>
+        <div class="presets">
+          <button type="button" class="chip" data-preset="benign_mean">Load benign example</button>
+          <button type="button" class="chip" data-preset="malignant_mean">Load malignant example</button>
+        </div>
+      </div>
+
+      <form id="form" method="post" action="/" autocomplete="off">
+        {% if error %}<p class="sub" style="color:var(--bad)">{{ error }}</p>{% endif %}
+        {% for key, r in meta.ranges.items() %}
+        <div class="field">
+          <label for="{{ key }}">{{ r.label }}</label>
+          <div class="row">
+            <input type="range" id="{{ key }}_range" min="{{ r.min }}" max="{{ r.max }}" step="any" value="{{ values.get(key) or r.mean }}">
+            <input type="number" id="{{ key }}" name="{{ key }}" min="0" step="any" value="{{ values.get(key) or r.mean }}" required
+                   data-benign_mean="{{ r.benign_mean }}" data-malignant_mean="{{ r.malignant_mean }}">
+          </div>
+        </div>
+        {% endfor %}
+        <button type="submit" class="predict" >Analyse tumour →</button>
+      </form>
+    </section>
+
+    <aside class="side">
+      <section class="card result" id="result">
+        <h2>Prediction</h2>
+        {% if result %}
+        {% set risky = result.label == "Malignant" %}
+        <div class="output">
+          <div class="gauge">
+            <svg viewBox="0 0 120 120">
+              <circle class="track" cx="60" cy="60" r="52"/>
+              <circle class="bar" cx="60" cy="60" r="52"
+                style="stroke: var(--{{ 'bad' if risky else 'good' }}); stroke-dashoffset: {{ 326.7 * (1 - result.malignant / 100) }}"/>
+            </svg>
+            <div class="gauge-text"><span>{{ result.malignant }}%</span><small>malignant risk</small></div>
+          </div>
+          <div class="verdict {{ 'bad' if risky else 'good' }}">{{ '⚠️ Malignant' if risky else '✅ Benign' }}</div>
+          <p class="sub">Model confidence: {{ result.malignant if risky else result.benign }}% {{ result.label|lower }}. This is a statistical estimate, not a diagnosis.</p>
+        </div>
+        {% else %}
+        <div class="placeholder">
+          <div class="pulse">🔬</div>
+          <p>Your result will appear here.</p>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>What matters most</h2>
+        <div class="importance">
+          {% for f, v in meta.importance.items()|sort(attribute='1', reverse=True) %}
+          <div class="imp">
+            <span>{{ meta.ranges[f].label }}</span>
+            <div class="track"><i style="width: {{ (v * 100 / (meta.importance.values()|max) )|round(1) }}%"></i></div>
+            <em>{{ (v * 100)|round(1) }}%</em>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer>
+    ⚠️ Educational project only — not a medical device. Never use it to make health decisions; consult a qualified doctor.
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
